@@ -4,7 +4,7 @@ import { db } from './firebase'
 
 // Wedding data lives in a `wedding` field on users/{uid}, the document the original app
 // keeps trips and itineraries in. Every write must merge so those fields are preserved.
-// Tasks and guests are maps keyed by id, so each write only touches the item that changed.
+// Lists (such as venues) are maps keyed by id, so each write only touches the item that changed.
 export function useWedding(uid) {
   const [wedding, setWedding] = useState(null)
   const [error, setError] = useState('')
@@ -22,20 +22,22 @@ export function useWedding(uid) {
     [uid],
   )
 
+  // Resolves to whether the change was saved
   async function save(changes) {
     setError('')
     try {
       await setDoc(doc(db, 'users', uid), { wedding: changes }, { merge: true })
+      return true
     } catch (e) {
       console.error('Failed to save wedding:', e)
       setError('Could not save your change. Please try again.')
+      return false
     }
   }
 
   return {
     wedding,
     error,
-    saveDetails: (details) => save({ details }),
     addItem: (list, item) =>
       save({ [list]: { [crypto.randomUUID()]: { ...item, createdAt: Date.now() } } }),
     updateItem: (list, id, changes) => save({ [list]: { [id]: changes } }),

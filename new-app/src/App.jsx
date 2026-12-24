@@ -36,7 +36,7 @@ function App() {
 
       {user === undefined && <p role="status">Loading…</p>}
       {user === null && (
-        <section>
+        <section className="card">
           <p>Sign in to plan your wedding.</p>
           <button type="button" onClick={signIn}>
             Sign in with Google
