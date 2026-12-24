@@ -9,6 +9,10 @@ permissions:
   pages: write
   id-token: write
 
+env:
+  # Which app to publish: "new" (new-app/) or "original" (repository root)
+  ACTIVE_APP: original
+
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -22,13 +26,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check ACTIVE_APP
+        if: env.ACTIVE_APP != 'new' && env.ACTIVE_APP != 'original'
+        run: |
+          echo "ACTIVE_APP must be 'new' or 'original'"
+          exit 1
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: ${{ env.ACTIVE_APP == 'new' && 'new-app/package-lock.json' || 'package-lock.json' }}
 
-      - name: Install and build
+      - name: Install and build new app
+        if: env.ACTIVE_APP == 'new'
+        working-directory: new-app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install and build original app
+        if: env.ACTIVE_APP == 'original'
         env:
           REACT_APP_FIREBASE_API_KEY: ${{ secrets.REACT_APP_FIREBASE_API_KEY }}
           REACT_APP_FIREBASE_AUTH_DOMAIN: ${{ secrets.REACT_APP_FIREBASE_AUTH_DOMAIN }}
@@ -44,7 +62,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: build
+          path: ${{ env.ACTIVE_APP == 'new' && 'new-app/dist' || 'build' }}
 
       - id: deployment
         uses: actions/deploy-pages@v4
