@@ -9,7 +9,66 @@ body {
 }
 
 main {
-  max-width: 60rem;
+  max-width: 40rem;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: 1rem;
+}
+
+header,
+li,
+.add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+header {
+  justify-content: space-between;
+}
+
+section {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid light-dark(#ddd, #444);
+  border-radius: 0.5rem;
+}
+
+h2 {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 0.25rem 0;
+}
+
+.name,
+.add input {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.details label {
+  display: grid;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  padding: 0.35rem 0.6rem;
+}
+
+[role='alert'] {
+  color: light-dark(#b00020, #ff8a80);
 }

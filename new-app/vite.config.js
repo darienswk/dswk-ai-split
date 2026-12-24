@@ -5,5 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   // GitHub Pages serves the site from /<repo name>/
   base: '/dswk-ai-split/',
+  // Share the original app's Firebase settings (.env at the repository root)
+  envDir: '..',
+  envPrefix: 'REACT_APP_FIREBASE_',
   plugins: [react()],
 })
