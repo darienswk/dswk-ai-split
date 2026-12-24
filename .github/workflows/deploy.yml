@@ -15,7 +15,7 @@ permissions:
 
 env:
   # Which app to publish: "new" (new-app/) or "original" (repository root)
-  ACTIVE_APP: original
+  ACTIVE_APP: new
 
 concurrency:
   group: pages
