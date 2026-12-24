@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
+import Couple from './Couple'
 import { auth } from './firebase'
 import Planner from './Planner'
 
@@ -26,7 +27,9 @@ function App() {
   return (
     <main>
       <header>
-        <h1>Wedding Planner</h1>
+        <h1>
+          Wedding Planner <span aria-hidden="true">♥</span>
+        </h1>
         {user && (
           <button type="button" onClick={() => signOut(auth)}>
             Sign out
@@ -36,9 +39,10 @@ function App() {
 
       {user === undefined && <p role="status">Loading…</p>}
       {user === null && (
-        <section className="card">
+        <section className="card hero">
+          <Couple />
           <p>Sign in to plan your wedding.</p>
-          <button type="button" onClick={signIn}>
+          <button type="button" className="primary" onClick={signIn}>
             Sign in with Google
           </button>
           {error && <p role="alert">{error}</p>}

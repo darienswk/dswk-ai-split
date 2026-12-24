@@ -1,7 +1,23 @@
 :root {
-  font-family: system-ui, sans-serif;
+  --bg: light-dark(#fff5ee, #211815);
+  --card: light-dark(#fffdfa, #30231f);
+  --field: light-dark(#fff5ee, #251b18);
+  --border: light-dark(#ecd3c6, #54403a);
+  --text: light-dark(#4a2f27, #fbeee6);
+  --text-dim: light-dark(#80604f, #cdb3a7);
+  --pink: #ff9fb2;
+  --pink-text: light-dark(#b03a5b, #ffb3c2);
+  --on-pink: #42231f;
+
+  font-family: 'Nunito Variable', system-ui, sans-serif;
   line-height: 1.5;
   color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
@@ -9,7 +25,7 @@ body {
 }
 
 main {
-  max-width: 40rem;
+  max-width: 44rem;
   margin: 0 auto;
   padding: 1rem;
 }
@@ -22,42 +38,105 @@ header,
   gap: 0.5rem;
 }
 
+h1,
 h2,
 h3 {
   margin: 0;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h1 span {
+  color: var(--pink-text);
+}
+
+a {
+  color: var(--pink-text);
+  font-weight: 700;
 }
 
 .title {
+  margin-top: 0.75rem;
+}
+
+.back {
+  display: inline-block;
   margin-top: 1rem;
+  text-decoration: none;
 }
 
 .card {
   display: block;
   margin-top: 1rem;
-  padding: 1rem;
-  border: 1px solid light-dark(#ddd, #444);
-  border-radius: 0.5rem;
+  padding: 1.25rem;
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: 1.5rem;
   overflow-wrap: anywhere;
+}
+
+.hero {
+  padding: 1rem 0;
+  text-align: center;
+}
+
+.hero p {
+  margin: 0.25rem 0 1rem;
+  color: var(--text-dim);
+}
+
+.couple {
+  display: block;
+  width: min(18rem, 80%);
+  margin: 0 auto 0.75rem;
+}
+
+.empty .couple {
+  width: 11rem;
 }
 
 .features {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 1rem;
 }
 
 .features .card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
   margin: 0;
   color: inherit;
+  font-weight: inherit;
   text-decoration: none;
+  transition:
+    transform 0.15s,
+    border-color 0.15s;
 }
 
 .features .card:hover {
-  border-color: currentColor;
+  border-color: var(--pink);
+  transform: translateY(-3px);
+}
+
+.features .icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.75rem;
+  background: color-mix(in srgb, var(--pink) 25%, transparent);
+  border-radius: 50%;
 }
 
 .features p {
-  margin: 0.25rem 0 0;
+  margin: 0;
+  color: var(--text-dim);
 }
 
 .form,
@@ -69,38 +148,132 @@ h3 {
   gap: 0.75rem;
 }
 
+.form label {
+  gap: 0.25rem;
+  font-weight: 700;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin: 0.5rem 0;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
   padding: 0;
   list-style: none;
 }
 
+.links a {
+  display: block;
+  padding: 0.15rem 0.75rem;
+  background: color-mix(in srgb, var(--pink) 18%, transparent);
+  border-radius: 1rem;
+  text-decoration: none;
+}
+
+.links a:hover {
+  text-decoration: underline;
+}
+
 .notes {
-  margin: 0.5rem 0;
+  margin: 0.75rem 0;
   white-space: pre-wrap;
 }
 
 .actions {
   display: flex;
   gap: 0.5rem;
-  margin-top: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 input,
 textarea,
 button {
   font: inherit;
-  padding: 0.35rem 0.6rem;
+  color: inherit;
+}
+
+input,
+textarea {
+  width: 100%;
+  padding: 0.5rem 0.9rem;
+  background: var(--field);
+  border: 2px solid var(--border);
+  border-radius: 1rem;
+  font-weight: 500;
 }
 
 textarea {
   resize: vertical;
 }
 
+button {
+  padding: 0.35rem 1rem;
+  background: transparent;
+  border: 2px solid var(--border);
+  border-radius: 2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--pink);
+}
+
+button.primary {
+  color: var(--on-pink);
+  background: var(--pink);
+  border-color: var(--pink);
+}
+
+button.primary:hover {
+  filter: brightness(1.07);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pink-text);
+  outline-offset: 2px;
+}
+
 [role='alert'] {
   margin: 0;
-  color: light-dark(#b00020, #ff8a80);
+  color: light-dark(#b00020, #ff9a8f);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sway {
+    animation: sway 3s ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+
+  .late {
+    animation-direction: alternate-reverse;
+  }
+
+  .heart {
+    animation: beat 1.5s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+@keyframes sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes beat {
+  50% {
+    transform: scale(1.12);
+  }
 }

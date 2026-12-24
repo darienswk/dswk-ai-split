@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Couple from './Couple'
 import { linkLabel, parseLink } from './links'
 
 function VenueForm({ venue, onSave, onClose }) {
@@ -43,7 +44,7 @@ function VenueForm({ venue, onSave, onClose }) {
       </label>
       {error && <p role="alert">{error}</p>}
       <div className="actions">
-        <button type="submit" disabled={saving}>
+        <button type="submit" className="primary" disabled={saving}>
           {saving ? 'Saving…' : 'Save'}
         </button>
         <button type="button" onClick={onClose}>
@@ -97,18 +98,23 @@ export default function Venues({ venues, onAdd, onUpdate, onRemove }) {
 
   return (
     <>
-      <a href="#/">← Home</a>
+      <a className="back" href="#/">← Home</a>
       <div className="title">
         <h2>Venues</h2>
         {editing !== 'new' && (
-          <button type="button" onClick={() => setEditing('new')}>
+          <button type="button" className="primary" onClick={() => setEditing('new')}>
             Add venue
           </button>
         )}
       </div>
 
       {editing === 'new' && <VenueForm onSave={onAdd} onClose={close} />}
-      {list.length === 0 && editing !== 'new' && <p>No venues yet.</p>}
+      {list.length === 0 && editing !== 'new' && (
+        <div className="hero empty">
+          <Couple />
+          <p>No venues yet. Let’s find somewhere lovely!</p>
+        </div>
+      )}
 
       {list.map((venue) =>
         editing === venue.id ? (
