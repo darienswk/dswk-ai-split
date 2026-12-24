@@ -2,16 +2,20 @@ import React from "react";
 import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import App from "./App";
 import { exportItineraryToPdf } from "./utils/exportPdf";
+import { exportTripToPdf } from "./utils/exportTripPdf";
 
 // A factory mock (rather than automock) never loads the real module, which pulls in jsPDF's
 // PNG decoder and needs a `TextEncoder` global this jsdom test environment doesn't provide.
 jest.mock("./utils/exportPdf", () => ({ exportItineraryToPdf: jest.fn() }));
+jest.mock("./utils/exportTripPdf", () => ({ exportTripToPdf: jest.fn() }));
 
 // In-memory stand-ins for Firestore and Storage that record every write. Names start with
 // "mock" so jest allows the factories below to reference them.
 const mockStore = new Map();
 let mockWrites = [];
 let mockDeletedPaths = [];
+// When set, the next getDoc call rejects with this error (then it is cleared).
+let mockGetDocError = null;
 
 // uuid v14 is ESM-only, which this project's Jest setup can't parse.
 let mockIdCounter = 0;
@@ -50,10 +54,17 @@ jest.mock("firebase/auth", () => ({
 
 jest.mock("firebase/firestore", () => ({
   doc: (db, collection, id) => `${collection}/${id}`,
-  getDoc: async (ref) => ({
+  getDoc: async (ref) => {
+    if (mockGetDocError) {
+      const err = mockGetDocError;
+      mockGetDocError = null;
+      throw err;
+    }
+    return {
     exists: () => mockStore.has(ref),
     data: () => JSON.parse(JSON.stringify(mockStore.get(ref))),
-  }),
+    };
+  },
   setDoc: async (ref, data, options) => {
     // Firestore rejects `undefined` field values, so round-trip through JSON to catch them.
     expect(JSON.parse(JSON.stringify(data))).toEqual(data);
@@ -98,6 +109,7 @@ beforeEach(() => {
   mockWrites = [];
   mockDeletedPaths = [];
   mockIdCounter = 0;
+  mockGetDocError = null;
   window.confirm = () => true;
   window.alert = jest.fn();
 });
@@ -251,6 +263,58 @@ test("loads saved itineraries (with or without trips) and lists them", async () 
   fireEvent.click(screen.getByText("Scotland"));
   expect(await screen.findByDisplayValue("Edinburgh")).toBeInTheDocument();
   expect(screen.getByText(/Castle/)).toBeInTheDocument();
+});
+
+describe("load failures never overwrite saved data", () => {
+  const savedTrip = {
+    id: "t-1",
+    name: "Japan",
+    description: "",
+    defaultCurrency: "SGD",
+    members: [{ id: "m1", name: "Alice" }],
+    expenses: [],
+    settlements: [],
+    isSettled: false,
+    createdAt: "2026-09-21T00:00:00.000Z",
+  };
+  const savedItinerary = {
+    id: "it-1",
+    name: "Scotland",
+    description: "",
+    startDate: "2026-12-01",
+    endDate: "2026-12-01",
+    createdAt: "2026-09-21T00:00:00.000Z",
+    days: [{ id: "2026-12-01", city: "", items: [] }],
+  };
+
+  test("a failed initial read shows a retry screen and writes nothing to Firestore", async () => {
+    mockStore.set("users/u1", { trips: [savedTrip], itineraries: [savedItinerary] });
+    mockGetDocError = new Error("Failed to get document because the client is offline.");
+
+    render(<App />);
+    expect(await screen.findByText(/Couldn't load your trips/)).toBeInTheDocument();
+    expect(screen.getByText(/client is offline/)).toBeInTheDocument();
+
+    // Give any (buggy) save effects a chance to run.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockWrites).toEqual([]);
+    expect(mockStore.get("users/u1")).toEqual({ trips: [savedTrip], itineraries: [savedItinerary] });
+
+    // Retrying loads the untouched data.
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Japan")).toBeInTheDocument();
+    await openItineraries();
+    expect(await screen.findByText("Scotland")).toBeInTheDocument();
+    expect(mockWrites).toEqual([]);
+  });
+
+  test("simply loading existing data does not write it back", async () => {
+    mockStore.set("users/u1", { trips: [savedTrip], itineraries: [savedItinerary] });
+    render(<App />);
+    expect(await screen.findByText("Japan")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockWrites).toEqual([]);
+  });
 });
 
 test("old user documents without an itineraries field still load", async () => {
@@ -449,4 +513,94 @@ test("Export PDF hands the current itinerary to the PDF exporter", async () => {
     expect.objectContaining({ name: "UK Trip", startDate: "2026-11-23", endDate: "2026-11-24" })
   );
   await waitFor(() => expect(screen.getByRole("button", { name: "Export PDF" })).not.toBeDisabled());
+});
+
+test("Export PDF on a trip hands the current trip to the trip PDF exporter", async () => {
+  const trip = {
+    id: "t-1",
+    name: "Japan",
+    description: "",
+    defaultCurrency: "SGD",
+    members: [{ id: "m1", name: "Alice" }],
+    expenses: [],
+    settlements: [],
+    isSettled: false,
+    createdAt: "2026-09-21T00:00:00.000Z",
+  };
+  mockStore.set("users/u1", { trips: [trip], itineraries: [] });
+  render(<App />);
+  fireEvent.click(await screen.findByText("Japan"));
+  fireEvent.click(await screen.findByRole("button", { name: "Export PDF" }));
+
+  await waitFor(() => expect(exportTripToPdf).toHaveBeenCalledTimes(1));
+  expect(exportTripToPdf).toHaveBeenCalledWith(expect.objectContaining({ id: "t-1", name: "Japan" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Export PDF" })).not.toBeDisabled());
+});
+
+test("an expense can be marked as each paid their own share, which adds no debts", async () => {
+  const trip = {
+    id: "t-1",
+    name: "Japan",
+    description: "",
+    defaultCurrency: "SGD",
+    members: [
+      { id: "m1", name: "Alice" },
+      { id: "m2", name: "Bob" },
+    ],
+    expenses: [
+      {
+        id: "e1",
+        description: "Dinner",
+        amount: 40,
+        currency: "SGD",
+        category: "Dining",
+        paidBy: "m1",
+        splitAmong: ["m1", "m2"],
+        splitType: "equal",
+        createdAt: "2026-11-01T00:00:00.000Z",
+      },
+    ],
+    settlements: [],
+    isSettled: false,
+    createdAt: "2026-09-21T00:00:00.000Z",
+  };
+  mockStore.set("users/u1", { trips: [trip], itineraries: [] });
+  render(<App />);
+  fireEvent.click(await screen.findByText("Japan"));
+
+  // Add the expense with "Each paid their own share"
+  fireEvent.click(await screen.findByRole("button", { name: "+ Add Expense" }));
+  const modal = document.querySelector(".modal");
+  fireEvent.change(within(modal).getByPlaceholderText(/Dinner at restaurant/), { target: { value: "Train" } });
+  fireEvent.change(within(modal).getByPlaceholderText("0.00"), { target: { value: "10" } });
+  const paidBySelect = within(modal).getByDisplayValue("Alice");
+  fireEvent.change(paidBySelect, { target: { value: "__each__" } });
+  expect(within(modal).getByText(/no one owes anyone for it/)).toBeInTheDocument();
+  fireEvent.click(within(modal).getByRole("button", { name: "Add Expense" }));
+
+  await waitFor(() => expect(mockStore.get("users/u1").trips[0].expenses).toHaveLength(2));
+  expect(mockStore.get("users/u1").trips[0].expenses[1]).toMatchObject({
+    description: "Train",
+    amount: 10,
+    paidBy: null,
+    paidByEach: true,
+    splitAmong: ["m1", "m2"],
+  });
+  expect(screen.getByText(/Each paid their own share/)).toBeInTheDocument();
+
+  // Balances only reflect the dinner: Bob owes Alice 20, and the train fare changes nothing.
+  fireEvent.click(screen.getByRole("button", { name: "Balances" }));
+  expect(screen.getByText("gets back S$20.00")).toBeInTheDocument();
+  expect(screen.getByText("owes S$20.00")).toBeInTheDocument();
+  expect(screen.getByText(/Total: S\$50\.00/)).toBeInTheDocument();
+
+  // Editing it back to a single payer clears the flag.
+  fireEvent.click(screen.getByRole("button", { name: /Expenses/ }));
+  fireEvent.click(screen.getByText("Train"));
+  const editModal = document.querySelector(".modal");
+  fireEvent.change(within(editModal).getByDisplayValue("Each paid their own share"), { target: { value: "m2" } });
+  fireEvent.click(within(editModal).getByRole("button", { name: "Save Changes" }));
+  await waitFor(() =>
+    expect(mockStore.get("users/u1").trips[0].expenses[1]).toMatchObject({ paidBy: "m2", paidByEach: false })
+  );
 });
