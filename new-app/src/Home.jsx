@@ -1,13 +1,5 @@
 import Couple from './Couple'
-
-const FEATURES = [
-  {
-    href: '#/venues',
-    icon: '🏡',
-    name: 'Venues',
-    description: 'Save places with links and notes',
-  },
-]
+import { FEATURES } from './features'
 
 export default function Home() {
   return (
@@ -19,7 +11,7 @@ export default function Home() {
       </div>
       <nav className="features" aria-label="Features">
         {FEATURES.map((feature) => (
-          <a key={feature.href} className="card" href={feature.href}>
+          <a key={feature.key} className="card" href={`#/${feature.key}`}>
             <span className="icon" aria-hidden="true">
               {feature.icon}
             </span>

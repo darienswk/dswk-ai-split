@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
+import EntryList from './EntryList'
+import { FEATURES } from './features'
 import Home from './Home'
-import Venues from './Venues'
 import { useWedding } from './useWedding'
 
 // Hash routes keep refresh and the back button working on GitHub Pages
@@ -16,15 +17,19 @@ export default function Planner({ uid }) {
 
   if (!wedding) return <p role={error ? 'alert' : 'status'}>{error || 'Loading…'}</p>
 
+  const feature = FEATURES.find(({ key }) => hash === `#/${key}`)
+
   return (
     <>
       {error && <p role="alert">{error}</p>}
-      {hash === '#/venues' ? (
-        <Venues
-          venues={wedding.venues ?? {}}
-          onAdd={(venue) => addItem('venues', venue)}
-          onUpdate={(id, changes) => updateItem('venues', id, changes)}
-          onRemove={(id) => removeItem('venues', id)}
+      {feature ? (
+        <EntryList
+          key={feature.key}
+          feature={feature}
+          entries={wedding[feature.key] ?? {}}
+          onAdd={(entry) => addItem(feature.key, entry)}
+          onUpdate={(id, changes) => updateItem(feature.key, id, changes)}
+          onRemove={(id) => removeItem(feature.key, id)}
         />
       ) : (
         <Home />

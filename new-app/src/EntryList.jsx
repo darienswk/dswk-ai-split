@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Couple from './Couple'
 import { linkLabel, parseLink } from './links'
 
-function VenueForm({ venue, onSave, onClose }) {
+function EntryForm({ feature, entry, onSave, onClose }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -10,7 +10,7 @@ function VenueForm({ venue, onSave, onClose }) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = form.get('name').trim()
-    if (!name) return setError('Enter a venue name.')
+    if (!name) return setError('Enter a name.')
 
     const lines = form.get('links').split(/\s+/).filter(Boolean)
     const invalid = lines.find((line) => !parseLink(line))
@@ -20,6 +20,7 @@ function VenueForm({ venue, onSave, onClose }) {
     setSaving(true)
     const saved = await onSave({
       name,
+      ...(feature.categories && { category: form.get('category') }),
       links: [...new Set(lines.map(parseLink))],
       notes: form.get('notes').trim(),
     })
@@ -32,15 +33,28 @@ function VenueForm({ venue, onSave, onClose }) {
     <form className="card form" onSubmit={submit}>
       <label>
         Name
-        <input name="name" defaultValue={venue?.name} required autoFocus />
+        <input name="name" defaultValue={entry?.name} required autoFocus />
       </label>
+      {feature.categories && (
+        <label>
+          Category
+          <select name="category" defaultValue={entry?.category ?? ''} required>
+            <option value="" disabled>
+              Choose a category
+            </option>
+            {feature.categories.map((category) => (
+              <option key={category}>{category}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Links (one per line)
-        <textarea name="links" rows="3" defaultValue={venue?.links?.join('\n')} />
+        <textarea name="links" rows="3" defaultValue={entry?.links?.join('\n')} />
       </label>
       <label>
         Notes
-        <textarea name="notes" rows="4" defaultValue={venue?.notes} />
+        <textarea name="notes" rows="4" defaultValue={entry?.notes} />
       </label>
       {error && <p role="alert">{error}</p>}
       <div className="actions">
@@ -55,13 +69,14 @@ function VenueForm({ venue, onSave, onClose }) {
   )
 }
 
-function Venue({ venue, onEdit, onRemove }) {
+function Entry({ entry, onEdit, onRemove }) {
   return (
     <article className="card">
-      <h3>{venue.name}</h3>
-      {venue.links?.length > 0 && (
+      {entry.category && <p className="category">{entry.category}</p>}
+      <h3>{entry.name}</h3>
+      {entry.links?.length > 0 && (
         <ul className="links">
-          {venue.links.map((link) => (
+          {entry.links.map((link) => (
             <li key={link}>
               <a href={link} title={link} target="_blank" rel="noopener noreferrer">
                 {linkLabel(link)}
@@ -70,12 +85,12 @@ function Venue({ venue, onEdit, onRemove }) {
           ))}
         </ul>
       )}
-      {venue.notes && <p className="notes">{venue.notes}</p>}
+      {entry.notes && <p className="notes">{entry.notes}</p>}
       <div className="actions">
-        <button type="button" aria-label={`Edit ${venue.name}`} onClick={onEdit}>
+        <button type="button" aria-label={`Edit ${entry.name}`} onClick={onEdit}>
           Edit
         </button>
-        <button type="button" aria-label={`Delete ${venue.name}`} onClick={onRemove}>
+        <button type="button" aria-label={`Delete ${entry.name}`} onClick={onRemove}>
           Delete
         </button>
       </div>
@@ -83,53 +98,55 @@ function Venue({ venue, onEdit, onRemove }) {
   )
 }
 
-export default function Venues({ venues, onAdd, onUpdate, onRemove }) {
-  // null, 'new', or the id of the venue being edited
+export default function EntryList({ feature, entries, onAdd, onUpdate, onRemove }) {
+  // null, 'new', or the id of the entry being edited
   const [editing, setEditing] = useState(null)
   const close = () => setEditing(null)
 
-  const list = Object.entries(venues)
-    .map(([id, venue]) => ({ id, ...venue }))
-    .sort((a, b) => a.createdAt - b.createdAt)
+  const categoryOrder = (entry) => feature.categories?.indexOf(entry.category) ?? 0
+  const list = Object.entries(entries)
+    .map(([id, entry]) => ({ id, ...entry }))
+    .sort((a, b) => categoryOrder(a) - categoryOrder(b) || a.createdAt - b.createdAt)
 
-  function remove(venue) {
-    if (window.confirm(`Delete ${venue.name}?`)) onRemove(venue.id)
+  function remove(entry) {
+    if (window.confirm(`Delete ${entry.name}?`)) onRemove(entry.id)
   }
 
   return (
     <>
       <a className="back" href="#/">← Home</a>
       <div className="title">
-        <h2>Venues</h2>
+        <h2>{feature.name}</h2>
         {editing !== 'new' && (
           <button type="button" className="primary" onClick={() => setEditing('new')}>
-            Add venue
+            Add {feature.singular}
           </button>
         )}
       </div>
 
-      {editing === 'new' && <VenueForm onSave={onAdd} onClose={close} />}
+      {editing === 'new' && <EntryForm feature={feature} onSave={onAdd} onClose={close} />}
       {list.length === 0 && editing !== 'new' && (
         <div className="hero empty">
           <Couple />
-          <p>No venues yet. Let’s find somewhere lovely!</p>
+          <p>{feature.empty}</p>
         </div>
       )}
 
-      {list.map((venue) =>
-        editing === venue.id ? (
-          <VenueForm
-            key={venue.id}
-            venue={venue}
-            onSave={(changes) => onUpdate(venue.id, changes)}
+      {list.map((entry) =>
+        editing === entry.id ? (
+          <EntryForm
+            key={entry.id}
+            feature={feature}
+            entry={entry}
+            onSave={(changes) => onUpdate(entry.id, changes)}
             onClose={close}
           />
         ) : (
-          <Venue
-            key={venue.id}
-            venue={venue}
-            onEdit={() => setEditing(venue.id)}
-            onRemove={() => remove(venue)}
+          <Entry
+            key={entry.id}
+            entry={entry}
+            onEdit={() => setEditing(entry.id)}
+            onRemove={() => remove(entry)}
           />
         ),
       )}
